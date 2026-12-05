@@ -269,7 +269,7 @@ function App() {
         </ToolPage>}
 
         {view === "settings" && <ToolPage icon={<Settings size={22}/>} title={t.setup} description={t.keyHint} tag="GEMINI API">
-          <Field label={t.apiKey} value={keyDraft} onChange={setKeyDraft} placeholder="AIza..." />
+          <Field label={t.apiKey} value={keyDraft} onChange={setKeyDraft} placeholder="Paste your Gemini API key" />
           <div className="settings-actions"><button className="primary-btn" onClick={saveKey}><Save size={16}/>{t.saveKey}</button><button className="secondary-btn danger-btn" onClick={removeKey}><X size={16}/>{t.removeKey}</button></div>
           <div className="security-box"><LockKeyhole size={18}/><p>{t.keySecurity}</p></div>
           <div className="connection-state"><span className={apiKey ? "connected" : ""} />{apiKey ? (rtl ? "المفتاح موجود في هذا التبويب" : "Key present in this tab") : (rtl ? "لم تتم إضافة مفتاح" : "No key added")}</div>
