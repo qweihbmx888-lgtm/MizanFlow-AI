@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import ImageStudio from "./ImageStudio.jsx";
+import CreativeStudio from "./CreativeStudio.jsx";
 import {
   Activity, ArrowDownLeft, ArrowUpRight, BadgeDollarSign, BarChart3, Image as ImageIcon,
   BookOpen, Bot, Check, ChevronLeft, CircleHelp, Clapperboard, Copy,
@@ -270,7 +270,7 @@ function App() {
           {calculated && <div className="income-result"><small>{t.estimate}</small><strong>{money(income.total)}</strong><div className="income-breakdown"><span>{t.adEstimate}<b>{money(income.ads)}</b></span><span>{t.otherIncome}<b>{money(income.extra)}</b></span></div><p>{t.estimateNote}</p></div>}
         </ToolPage>}
 
-        {view === "imageEditor" && <ImageStudio lang={lang} />}
+        {view === "imageEditor" && <CreativeStudio lang={lang} />}
 
         {view === "settings" && <ToolPage icon={<Settings size={22}/>} title={t.setup} description={t.keyHint} tag="GEMINI API">
           <Field type="password" label={t.apiKey} value={keyDraft} onChange={setKeyDraft} placeholder="Paste your Gemini API key" />
