@@ -127,7 +127,7 @@ export default function CreativeStudio({ lang = "ar" }) {
   };
   const addText = (text, size=48, color="#202033", weight="bold") => {
     const c=canvas(); if(!c)return;
-    const obj=new IText(text,{left:W/2-180,top:H/2-30,fontFamily:"Arial",fontSize:size,fontWeight:weight,fill:color,
+    const obj=new IText(text,{left:W/2-180,top:H/2-30,fontFamily:"Noto Sans Arabic",fontSize:size,fontWeight:weight,fill:color,
       originX:"center",originY:"center",textAlign:"center",editable:true});
     obj.id=uid(); obj.name=text; c.add(obj); c.setActiveObject(obj); c.renderAll(); record();
   };
@@ -151,9 +151,9 @@ export default function CreativeStudio({ lang = "ar" }) {
   const exportImage=()=>{const c=canvas();if(!c)return;const data=c.toDataURL({format:"png",multiplier:2});const a=document.createElement("a");a.href=data;a.download=(projectName||"mizanflow-design")+".png";a.click();};
   const saveProject=()=>{const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:page}));setNotice(ar?"تم حفظ التصميم على هذا الجهاز":"Design saved on this device");}};
   const setBackground=color=>{const c=canvas();if(c){c.backgroundColor=color;c.renderAll();record();}};
-  const switchPage=async next=>{const c=canvas();if(!c||next===page)return;pageDocs.current[page]=c.toJSON(["id","name"]);setPage(next);c.clear();c.backgroundColor="#fff";if(pageDocs.current[next])await c.loadFromJSON(pageDocs.current[next]);c.renderAll();record();};
-  const addPage=async()=>{const next=Math.max(...pages)+1;const c=canvas();if(c)pageDocs.current[page]=c.toJSON(["id","name"]);pageDocs.current[next]=null;setPages(p=>[...p,next]);setPage(next);if(c){c.clear();c.backgroundColor="#fff";c.renderAll();record();}};
-  const scaleCanvas=delta=>{const next=Math.max(40,Math.min(110,zoom+delta));setZoom(next);const c=canvas();if(c){c.setZoom(next/70);c.setWidth(W*next/70);c.setHeight(H*next/70);c.requestRenderAll();}};
+  const switchPage=async next=>{const c=canvas();if(!c||next===page)return;pageDocs.current[page]=c.toJSON(["id","name"]);setPage(next);c.clear();c.backgroundColor="#fff";if(pageDocs.current[next])await c.loadFromJSON(pageDocs.current[next]);c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next}));setSelected(null);setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());};
+  const addPage=async()=>{const next=Math.max(...pages)+1;const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);c.clear();c.backgroundColor="#fff";c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next}));setLayers([]);setSelected(null);}setPages(p=>[...p,next]);setPage(next);};
+  const scaleCanvas=delta=>{const next=Math.max(40,Math.min(120,zoom+delta));setZoom(next);const c=canvas();if(c){c.setZoom(next/70);c.requestRenderAll();}};
 
   return <section className="creative-studio" dir={ar?"rtl":"ltr"}>
     <header className="cs-header">
