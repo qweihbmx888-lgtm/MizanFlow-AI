@@ -1,0 +1,190 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Canvas, Rect, Circle, IText, FabricImage, Line } from "fabric";
+import {
+  MousePointer2, Type, Square, Circle as CircleIcon, ImagePlus, Download, Undo2, Redo2,
+  Copy, Trash2, Layers3, Sparkles, WandSparkles, LayoutTemplate, Shapes, Palette,
+  ChevronUp, ChevronDown, AlignCenter, RotateCcw, Save, Plus, Minus, Lock, Eye
+} from "lucide-react";
+import "./CreativeStudio.css";
+
+const W = 900, H = 600;
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+export default function CreativeStudio({ lang = "ar" }) {
+  const ar = lang === "ar";
+  const canvasEl = useRef(null);
+  const editor = useRef(null);
+  const history = useRef([]);
+  const historyIndex = useRef(-1);
+  const restoring = useRef(false);
+  const uploadRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [mode, setMode] = useState("manual");
+  const [tool, setTool] = useState("select");
+  const [selected, setSelected] = useState(null);
+  const [layers, setLayers] = useState([]);
+  const [zoom, setZoom] = useState(70);
+  const [prompt, setPrompt] = useState("");
+  const [notice, setNotice] = useState("");
+  const [projectName, setProjectName] = useState(ar ? "تصميم بدون عنوان" : "Untitled design");
+  const [pages, setPages] = useState([1]);
+  const [page, setPage] = useState(1);
+
+  const t = ar ? {
+    title:"استديو التصميم", subtitle:"مساحة إبداعية متكاملة لصناعة محتوى بصري احترافي",
+    manual:"تصميم يدوي", ai:"بالذكاء الاصطناعي", hybrid:"يدوي + AI",
+    templates:"القوالب", elements:"العناصر", text:"النصوص", uploads:"التحميلات",
+    properties:"خصائص العنصر", layers:"الطبقات", addText:"إضافة عنوان", addSub:"إضافة نص فرعي",
+    addRect:"مستطيل", addCircle:"دائرة", addImage:"رفع صورة", background:"لون الخلفية",
+    export:"تنزيل التصميم", undo:"تراجع", redo:"إعادة", delete:"حذف العنصر",
+    empty:"ابدأ تصميمك من هنا", emptyHint:"أضف نصاً أو شكلاً أو صورة، ثم حرّك العناصر وعدّلها بحرية.",
+    prompt:"صف التصميم الذي تريد إنشاءه", promptHint:"مثلاً: إعلان أنيق لمقهى جديد بألوان بنية وذهبية...",
+    generate:"إنشاء بالذكاء الاصطناعي", aiInfo:"سيتم تفعيل الإنشاء الذكي بعد إعداد اتصال Gemini الآمن.",
+    aiSoon:"ربط الذكاء الاصطناعي قيد التجهيز", name:"اسم التصميم", page:"صفحة",
+    addPage:"إضافة صفحة", duplicate:"نسخ", noSelection:"اختر عنصراً لتعديل خصائصه",
+    color:"اللون", fontSize:"حجم الخط", opacity:"الشفافية", fill:"لون التعبئة",
+    saved:"يُحفظ مشروعك محلياً في هذا الجهاز", templatesHint:"اختر قالباً كبداية",
+    templateSocial:"منشور اجتماعي", templateStory:"قصة عمودية", templatePromo:"عرض ترويجي",
+    templateQuote:"اقتباس ملهم", templateThumb:"صورة مصغرة", clear:"مسح التصميم",
+    bringFront:"للأمام", sendBack:"للخلف", zoomIn:"تكبير", zoomOut:"تصغير",
+  } : {
+    title:"Creative Studio", subtitle:"A complete visual workspace for professional content",
+    manual:"Manual design", ai:"AI design", hybrid:"Manual + AI",
+    templates:"Templates", elements:"Elements", text:"Text", uploads:"Uploads",
+    properties:"Element properties", layers:"Layers", addText:"Add heading", addSub:"Add subheading",
+    addRect:"Rectangle", addCircle:"Circle", addImage:"Upload image", background:"Background color",
+    export:"Download design", undo:"Undo", redo:"Redo", delete:"Delete element",
+    empty:"Start designing here", emptyHint:"Add text, shapes or images, then move and edit every element.",
+    prompt:"Describe the design you want", promptHint:"e.g. An elegant launch ad for a new coffee shop...",
+    generate:"Generate with AI", aiInfo:"AI generation will be enabled after secure Gemini setup.",
+    aiSoon:"Secure AI connection is being prepared", name:"Design name", page:"Page",
+    addPage:"Add page", duplicate:"Duplicate", noSelection:"Select an element to edit its properties",
+    color:"Color", fontSize:"Font size", opacity:"Opacity", fill:"Fill color",
+    saved:"Your project is saved locally on this device", templatesHint:"Choose a template to start",
+    templateSocial:"Social post", templateStory:"Story", templatePromo:"Promotion",
+    templateQuote:"Quote", templateThumb:"Thumbnail", clear:"Clear design",
+    bringFront:"Bring forward", sendBack:"Send backward", zoomIn:"Zoom in", zoomOut:"Zoom out",
+  };
+
+  useEffect(() => {
+    if (!canvasEl.current || editor.current) return;
+    const c = new Canvas(canvasEl.current, {
+      width: W, height: H, backgroundColor: "#ffffff",
+      preserveObjectStacking: true, selection: true, stopContextMenu: true,
+      fireRightClick: true
+    });
+    editor.current = c;
+    const update = () => {
+      const active = c.getActiveObject();
+      setSelected(active ? { id: active.id || "", type: active.type || "object",
+        text: active.text || "", fill: typeof active.fill === "string" ? active.fill : "#ffffff",
+        fontSize: active.fontSize || 32, opacity: active.opacity ?? 1 } : null);
+      setLayers(c.getObjects().map((o, i) => ({ id:o.id || String(i), name:o.name || o.text || (o.type === "image" ? (ar ? "صورة" : "Image") : o.type === "rect" ? (ar ? "مستطيل" : "Rectangle") : o.type === "circle" ? (ar ? "دائرة" : "Circle") : (ar ? "عنصر" : "Object")), index:i })).reverse());
+    };
+    const saveHistory = () => {
+      if (restoring.current) return;
+      const json = JSON.stringify(c.toJSON(["id","name"]));
+      const arr = history.current.slice(0, historyIndex.current + 1);
+      if (arr[arr.length - 1] !== json) {
+        arr.push(json);
+        if (arr.length > 40) arr.shift();
+        history.current = arr;
+        historyIndex.current = arr.length - 1;
+      }
+      update();
+    };
+    c.on("selection:created", update); c.on("selection:updated", update); c.on("selection:cleared", update);
+    c.on("object:added", saveHistory); c.on("object:modified", saveHistory); c.on("object:removed", saveHistory);
+    const saved = localStorage.getItem("mizanflow-design-v1");
+    if (saved) {
+      c.loadFromJSON(JSON.parse(saved)).then(() => { c.renderAll(); update(); saveHistory(); }).catch(() => saveHistory());
+    } else saveHistory();
+    setReady(true);
+    return () => { c.dispose(); editor.current = null; };
+  }, []);
+
+  const canvas = () => editor.current;
+  const record = () => {
+    const c = canvas(); if (!c) return;
+    const json = JSON.stringify(c.toJSON(["id","name"]));
+    const arr = history.current.slice(0, historyIndex.current + 1);
+    if (arr[arr.length - 1] !== json) { arr.push(json); history.current = arr; historyIndex.current = arr.length - 1; }
+    localStorage.setItem("mizanflow-design-v1", json);
+    setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());
+  };
+  const addText = (text, size=48, color="#202033", weight="bold") => {
+    const c=canvas(); if(!c)return;
+    const obj=new IText(text,{left:W/2-180,top:H/2-30,fontFamily:"Arial",fontSize:size,fontWeight:weight,fill:color,
+      originX:"center",originY:"center",textAlign:"center",editable:true});
+    obj.id=uid(); obj.name=text; c.add(obj); c.setActiveObject(obj); c.renderAll(); record();
+  };
+  const addRect = () => { const c=canvas(); if(!c)return; const o=new Rect({left:W/2-110,top:H/2-70,width:220,height:140,fill:"#8068f5",rx:18,ry:18});o.id=uid();o.name=ar?"مستطيل":"Rectangle";c.add(o);c.setActiveObject(o);c.renderAll();record(); };
+  const addCircle = () => { const c=canvas(); if(!c)return; const o=new Circle({left:W/2-65,top:H/2-65,radius:65,fill:"#f3a64a"});o.id=uid();o.name=ar?"دائرة":"Circle";c.add(o);c.setActiveObject(o);c.renderAll();record(); };
+  const addImage = async file => { const c=canvas(); if(!c||!file)return; const url=URL.createObjectURL(file); try { const img=await FabricImage.fromURL(url); img.scaleToWidth(Math.min(420,img.width||420));img.set({left:W/2-(img.getScaledWidth()/2),top:H/2-(img.getScaledHeight()/2)});img.id=uid();img.name=file.name;c.add(img);c.setActiveObject(img);c.renderAll();record(); } finally { URL.revokeObjectURL(url); } };
+  const applyTemplate = kind => {
+    const c=canvas(); if(!c)return; c.clear(); c.backgroundColor="#fff";
+    const add=(obj,name)=>{obj.id=uid();obj.name=name;c.add(obj);};
+    if(kind==="story"){c.backgroundColor="#17162e";add(new Rect({left:48,top:50,width:804,height:500,fill:"#6e56d9",rx:35,ry:35}),"Background");add(new IText(ar?"قصة تستحق المشاهدة":"A STORY WORTH SHARING",{left:90,top:180,width:720,fontSize:60,fontWeight:"bold",fill:"#fff",textAlign:"center"}),"Headline");add(new IText(ar?"اكتب رسالتك هنا":"Your message goes here",{left:140,top:300,width:620,fontSize:28,fill:"#f2dfff",textAlign:"center"}),"Subtitle");}
+    else if(kind==="promo"){c.backgroundColor="#fff7ed";add(new Circle({left:610,top:60,radius:190,fill:"#f4b45e"}),"Accent");add(new IText(ar?"عرض خاص":"SPECIAL OFFER",{left:70,top:130,width:650,fontSize:64,fontWeight:"bold",fill:"#34241a"}),"Headline");add(new IText(ar?"لفترة محدودة فقط":"LIMITED TIME ONLY",{left:75,top:235,width:600,fontSize:30,fill:"#9a5b2b"}),"Subtitle");add(new Rect({left:75,top:340,width:250,height:75,fill:"#2e604a",rx:16,ry:16}),"Button");add(new IText(ar?"اطلب الآن":"ORDER NOW",{left:95,top:358,fontSize:28,fontWeight:"bold",fill:"#fff"}),"CTA");}
+    else if(kind==="quote"){c.backgroundColor="#f4f0e8";add(new IText("“",{left:90,top:60,fontSize:170,fill:"#9b7a58"}),"Quote mark");add(new IText(ar?"الأفكار العظيمة تبدأ بخطوة":"Great ideas begin with a single step",{left:100,top:210,width:700,fontSize:46,fontWeight:"bold",fill:"#332f2b",textAlign:"center"}),"Quote");add(new IText(ar?"— اكتب اسمك هنا":"— YOUR NAME",{left:250,top:390,width:400,fontSize:22,fill:"#8c7159",textAlign:"center"}),"Attribution");}
+    else if(kind==="thumb"){c.backgroundColor="#10182b";add(new Circle({left:630,top:60,radius:150,fill:"#8b70ff"}),"Accent");add(new IText(ar?"لا تفوّت هذا السر!":"YOU NEED TO KNOW THIS",{left:45,top:170,width:810,fontSize:62,fontWeight:"bold",fill:"#fff",textAlign:"center",stroke:"#111",strokeWidth:1}),"Headline");add(new IText(ar?"اكتب عنوان الفيديو":"VIDEO TITLE",{left:140,top:330,width:620,fontSize:32,fontWeight:"bold",fill:"#ffd36b",textAlign:"center"}),"Subtitle");}
+    else {c.backgroundColor="#f0f4ff";add(new Rect({left:35,top:35,width:830,height:530,fill:"#fff",rx:26,ry:26,shadow:{color:"rgba(30,40,80,.12)",blur:24,offsetX:0,offsetY:12}}),"Card");add(new Rect({left:35,top:35,width:830,height:13,fill:"#7765e8",rx:6,ry:6}),"Top accent");add(new IText(ar?"فكرتك تستحق أن تُرى":"YOUR IDEA DESERVES TO BE SEEN",{left:80,top:190,width:740,fontSize:54,fontWeight:"bold",fill:"#22233b",textAlign:"center"}),"Headline");add(new IText(ar?"أضف رسالتك وصورتك هنا":"Add your message and image here",{left:110,top:290,width:680,fontSize:26,fill:"#6d7188",textAlign:"center"}),"Subtitle");}
+    c.renderAll();record();
+  };
+  const historyMove = async dir => { const c=canvas();const next=historyIndex.current+dir;if(!c||next<0||next>=history.current.length)return;historyIndex.current=next;restoring.current=true;await c.loadFromJSON(JSON.parse(history.current[next]));c.renderAll();restoring.current=false;record(); };
+  const changeProp=(key,value)=>{const c=canvas(),o=c?.getActiveObject();if(!o)return;o.set(key,value);o.setCoords();c.renderAll();record();setSelected(s=>({...s,[key==="fill"?"fill":key]:value}));};
+  const removeSelected=()=>{const c=canvas(),o=c?.getActiveObject();if(o){c.remove(o);c.discardActiveObject();c.renderAll();record();setSelected(null);}};
+  const moveLayer=dir=>{const c=canvas(),o=c?.getActiveObject();if(!o)return;dir>0?c.bringObjectForward(o):c.sendObjectBackwards(o);c.renderAll();record();};
+  const exportImage=()=>{const c=canvas();if(!c)return;const data=c.toDataURL({format:"png",multiplier:2});const a=document.createElement("a");a.href=data;a.download=(projectName||"mizanflow-design")+".png";a.click();};
+  const saveProject=()=>{const c=canvas();if(c){localStorage.setItem("mizanflow-design-v1",JSON.stringify(c.toJSON(["id","name"])));setNotice(ar?"تم حفظ التصميم على هذا الجهاز":"Design saved on this device");}};
+  const setBackground=color=>{const c=canvas();if(c){c.backgroundColor=color;c.renderAll();record();}};
+  const addPage=()=>{const next=Math.max(...pages)+1;setPages(p=>[...p,next]);setPage(next);if(canvas()){canvas().clear();canvas().backgroundColor="#fff";canvas().renderAll();record();}};
+  const scaleCanvas=delta=>{const next=Math.max(40,Math.min(110,zoom+delta));setZoom(next);const c=canvas();if(c){c.setZoom(next/70);c.setWidth(W*next/70);c.setHeight(H*next/70);c.requestRenderAll();}};
+
+  return <section className="creative-studio" dir={ar?"rtl":"ltr"}>
+    <header className="cs-header">
+      <div className="cs-brand"><span className="cs-brand-icon"><Sparkles size={18}/></span><div><b>{t.title}</b><small>{projectName}</small></div></div>
+      <input className="cs-project-name" aria-label={t.name} value={projectName} onChange={e=>setProjectName(e.target.value)}/>
+      <div className="cs-header-actions"><button onClick={()=>historyMove(-1)} title={t.undo}><Undo2/></button><button onClick={()=>historyMove(1)} title={t.redo}><Redo2/></button><button className="cs-save" onClick={saveProject}><Save size={16}/>{ar?"حفظ":"Save"}</button><button className="cs-export" onClick={exportImage}><Download size={16}/>{t.export}</button></div>
+    </header>
+    <div className="cs-modebar">
+      {[["manual",MousePointer2,t.manual],["ai",WandSparkles,t.ai],["hybrid",Sparkles,t.hybrid]].map(([id,Icon,label])=><button key={id} className={mode===id?"active":""} onClick={()=>setMode(id)}><Icon size={16}/>{label}</button>)}
+      <span className="cs-save-note"><span/> {t.saved}</span>
+    </div>
+    <div className="cs-workspace">
+      <aside className="cs-left">
+        <button className={tool==="templates"?"active":""} onClick={()=>setTool("templates")}><LayoutTemplate/><span>{t.templates}</span></button>
+        <button className={tool==="elements"?"active":""} onClick={()=>setTool("elements")}><Shapes/><span>{t.elements}</span></button>
+        <button className={tool==="text"?"active":""} onClick={()=>setTool("text")}><Type/><span>{t.text}</span></button>
+        <button className={tool==="uploads"?"active":""} onClick={()=>setTool("uploads")}><ImagePlus/><span>{t.uploads}</span></button>
+      </aside>
+      <aside className="cs-library">
+        {tool==="templates"&&<><h3>{t.templates}</h3><p>{t.templatesHint}</p><button onClick={()=>applyTemplate("social")}><span className="cs-thumb social"/> {t.templateSocial}</button><button onClick={()=>applyTemplate("story")}><span className="cs-thumb story"/> {t.templateStory}</button><button onClick={()=>applyTemplate("promo")}><span className="cs-thumb promo"/> {t.templatePromo}</button><button onClick={()=>applyTemplate("quote")}><span className="cs-thumb quote"/> {t.templateQuote}</button><button onClick={()=>applyTemplate("thumb")}><span className="cs-thumb thumb"/> {t.templateThumb}</button></>}
+        {tool==="elements"&&<><h3>{t.elements}</h3><button onClick={addRect}><Square/>{t.addRect}</button><button onClick={addCircle}><CircleIcon/>{t.addCircle}</button><button onClick={()=>{const c=canvas();if(c){const o=new Line([120,120,450,120],{stroke:"#6d5dfc",strokeWidth:8});o.id=uid();o.name=ar?"خط":"Line";c.add(o);c.setActiveObject(o);c.renderAll();record();}}}><Minus/>{ar?"خط":"Line"}</button></>}
+        {tool==="text"&&<><h3>{t.text}</h3><button onClick={()=>addText(ar?"عنوانك هنا":"Your headline",54)}><Type/>{t.addText}</button><button onClick={()=>addText(ar?"أضف وصفاً أو رسالة":"Add a subtitle or message",28,"#5c6075","normal")}><AlignCenter/>{t.addSub}</button></>}
+        {tool==="uploads"&&<><h3>{t.uploads}</h3><button onClick={()=>uploadRef.current?.click()}><ImagePlus/>{t.addImage}</button><input ref={uploadRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{addImage(e.target.files?.[0]);e.target.value="";}}/></>}
+      </aside>
+      <main className="cs-main">
+        <div className="cs-canvas-toolbar"><span>{t.page} {page}</span><div><button onClick={()=>scaleCanvas(-10)} title={t.zoomOut}><Minus/></button><span>{zoom}%</span><button onClick={()=>scaleCanvas(10)} title={t.zoomIn}><Plus/></button><button onClick={()=>addPage()} title={t.addPage}><Plus size={15}/>{t.addPage}</button></div></div>
+        <div className="cs-stage"><div className="cs-canvas-frame"><canvas ref={canvasEl}/></div></div>
+        <div className="cs-page-strip">{pages.map(n=><button key={n} className={page===n?"active":""} onClick={()=>setPage(n)}>{n}</button>)}<button onClick={addPage}><Plus size={14}/></button></div>
+        <p className="cs-hint">{t.emptyHint}</p>
+      </main>
+      <aside className="cs-right">
+        <h3>{t.properties}</h3>
+        {selected?<><div className="cs-prop-label">{selected.type}</div><label>{t.color}<input type="color" value={/^#[0-9a-f]{6}$/i.test(selected.fill)?selected.fill:"#333333"} onChange={e=>changeProp("fill",e.target.value)}/></label>
+          {selected.type==="i-text"||selected.type==="text"?<label>{t.fontSize}<input type="range" min="12" max="120" value={selected.fontSize} onChange={e=>changeProp("fontSize",Number(e.target.value))}/><small>{selected.fontSize}px</small></label>:null}
+          <label>{t.opacity}<input type="range" min="0.1" max="1" step="0.05" value={selected.opacity} onChange={e=>changeProp("opacity",Number(e.target.value))}/></label>
+          <div className="cs-layer-actions"><button onClick={()=>moveLayer(1)}><ChevronUp/>{t.bringFront}</button><button onClick={()=>moveLayer(-1)}><ChevronDown/>{t.sendBack}</button><button onClick={removeSelected} className="danger"><Trash2/>{t.delete}</button></div>
+        </>:<p className="cs-no-selection">{t.noSelection}</p>}
+        <div className="cs-panel-divider"/>
+        <h3><Layers3 size={16}/>{t.layers}</h3>
+        <div className="cs-layer-list">{layers.map(l=><button key={l.id} onClick={()=>{const c=canvas();const o=c?.getObjects().find(x=>x.id===l.id);if(o){c.setActiveObject(o);c.renderAll();}}}><span><Eye size={13}/>{l.name}</span><small>{l.index+1}</small></button>)}</div>
+        <div className="cs-panel-divider"/>
+        <h3><Palette size={16}/>{t.background}</h3><input className="cs-bg-color" type="color" defaultValue="#ffffff" onChange={e=>setBackground(e.target.value)}/>
+      </aside>
+    </div>
+    {mode!=="manual"&&<div className="cs-ai-drawer"><div><Sparkles size={19}/><strong>{mode==="ai"?t.ai:t.hybrid}</strong><span>{t.aiInfo}</span></div><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.promptHint}/><button disabled={!prompt.trim()} onClick={()=>setNotice(t.aiSoon)}><WandSparkles size={16}/>{t.generate}</button></div>}
+    {notice&&<div className="cs-toast" onClick={()=>setNotice("")}>{notice} ×</div>}
+  </section>;
+}
