@@ -3,7 +3,7 @@ import { Canvas, Rect, Circle, IText, FabricImage, Line, Polygon } from "fabric"
 import {
   MousePointer2, Type, Square, Circle as CircleIcon, ImagePlus, Download, Undo2, Redo2,
   Copy, Trash2, Layers3, Sparkles, WandSparkles, LayoutTemplate, Shapes, Palette,
-  ChevronUp, ChevronDown, AlignCenter, AlignLeft, AlignRight, Bold, Italic, Save, Plus, Minus, Eye, Triangle, Star, Download, Upload
+  ChevronUp, ChevronDown, AlignCenter, AlignLeft, AlignRight, Bold, Italic, Save, Plus, Minus, Eye, Triangle, Star, Upload
 } from "lucide-react";
 import "./CreativeStudio.css";
 
@@ -92,6 +92,8 @@ export default function CreativeStudio({ lang = "ar" }) {
         history.current = arr;
         historyIndex.current = arr.length - 1;
       }
+      pageDocs.current[page] = JSON.parse(json);
+      try { localStorage.setItem("mizanflow-design-v1", JSON.stringify({ pages: pageDocs.current, currentPage: page, projectName })); } catch { setNotice(ar ? "مساحة التخزين ممتلئة؛ نزّل نسخة من المشروع" : "Storage is full; export a project backup"); }
       update();
     };
     c.on("selection:created", update); c.on("selection:updated", update); c.on("selection:cleared", update);
@@ -161,6 +163,7 @@ export default function CreativeStudio({ lang = "ar" }) {
   const switchPage=async next=>{const c=canvas();if(!c||next===page)return;pageDocs.current[page]=c.toJSON(["id","name"]);setPage(next);c.clear();c.backgroundColor="#fff";if(pageDocs.current[next])await c.loadFromJSON(pageDocs.current[next]);c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next,projectName}));setSelected(null);setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());};
   const addPage=async()=>{const next=Math.max(...pages)+1;const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);c.clear();c.backgroundColor="#fff";c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next}));setLayers([]);setSelected(null);}setPages(p=>[...p,next]);setPage(next);};
   const scaleCanvas=delta=>{const next=Math.max(40,Math.min(120,zoom+delta));setZoom(next);const c=canvas();if(c){c.setZoom(next/70);c.requestRenderAll();}};
+  useEffect(()=>{const onKeyDown=e=>{const target=e.target;const typing=target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable);if(typing)return;const mod=e.ctrlKey||e.metaKey;if(mod&&e.key.toLowerCase()==="z"){e.preventDefault();historyMove(e.shiftKey?1:-1);}else if(mod&&e.key.toLowerCase()==="y"){e.preventDefault();historyMove(1);}else if(mod&&e.key.toLowerCase()==="d"){e.preventDefault();duplicateSelected();}else if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();removeSelected();}};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);});
 
   return <section className="creative-studio" dir={ar?"rtl":"ltr"}>
     <header className="cs-header">
