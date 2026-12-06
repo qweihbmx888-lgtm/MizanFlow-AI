@@ -100,17 +100,18 @@ const navigation = [
 ];
 
 async function askGemini(apiKey, prompt) {
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.7, maxOutputTokens: 1300 }
+      model: "gemini-3.5-flash-lite",
+      input: prompt,
+      generation_config: { temperature: 0.7, max_output_tokens: 1300 }
     })
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload?.error?.message || `Gemini API error (${response.status})`);
-  const text = payload?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n").trim();
+  const text = typeof payload?.output_text === "string" ? payload.output_text.trim() : "";
   if (!text) throw new Error("The model returned an empty response.");
   return text;
 }
