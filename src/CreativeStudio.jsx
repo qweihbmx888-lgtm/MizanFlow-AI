@@ -29,6 +29,7 @@ export default function CreativeStudio({ lang = "ar" }) {
   const [projectName, setProjectName] = useState(ar ? "تصميم بدون عنوان" : "Untitled design");
   const [pages, setPages] = useState([1]);
   const [page, setPage] = useState(1);
+  const pageDocs = useRef({ 1: null });
 
   const t = ar ? {
     title:"استديو التصميم", subtitle:"مساحة إبداعية متكاملة لصناعة محتوى بصري احترافي",
@@ -97,7 +98,18 @@ export default function CreativeStudio({ lang = "ar" }) {
     c.on("object:added", saveHistory); c.on("object:modified", saveHistory); c.on("object:removed", saveHistory);
     const saved = localStorage.getItem("mizanflow-design-v1");
     if (saved) {
-      c.loadFromJSON(JSON.parse(saved)).then(() => { c.renderAll(); update(); saveHistory(); }).catch(() => saveHistory());
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.pages) {
+          pageDocs.current = parsed.pages;
+          const ids = Object.keys(parsed.pages).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
+          if (ids.length) { setPages(ids); const current = ids.includes(parsed.currentPage) ? parsed.currentPage : ids[0]; setPage(current); if (parsed.pages[current]) c.loadFromJSON(parsed.pages[current]).then(()=>{c.renderAll();update();saveHistory();}); else saveHistory(); }
+          else saveHistory();
+        } else {
+          pageDocs.current = { 1: parsed };
+          c.loadFromJSON(parsed).then(() => { c.renderAll(); update(); saveHistory(); }).catch(() => saveHistory());
+        }
+      } catch { saveHistory(); }
     } else saveHistory();
     setReady(true);
     return () => { c.dispose(); editor.current = null; };
@@ -109,7 +121,8 @@ export default function CreativeStudio({ lang = "ar" }) {
     const json = JSON.stringify(c.toJSON(["id","name"]));
     const arr = history.current.slice(0, historyIndex.current + 1);
     if (arr[arr.length - 1] !== json) { arr.push(json); history.current = arr; historyIndex.current = arr.length - 1; }
-    localStorage.setItem("mizanflow-design-v1", json);
+    pageDocs.current[page] = JSON.parse(json);
+    localStorage.setItem("mizanflow-design-v1", JSON.stringify({ pages: pageDocs.current, currentPage: page }));
     setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());
   };
   const addText = (text, size=48, color="#202033", weight="bold") => {
@@ -136,9 +149,10 @@ export default function CreativeStudio({ lang = "ar" }) {
   const removeSelected=()=>{const c=canvas(),o=c?.getActiveObject();if(o){c.remove(o);c.discardActiveObject();c.renderAll();record();setSelected(null);}};
   const moveLayer=dir=>{const c=canvas(),o=c?.getActiveObject();if(!o)return;dir>0?c.bringObjectForward(o):c.sendObjectBackwards(o);c.renderAll();record();};
   const exportImage=()=>{const c=canvas();if(!c)return;const data=c.toDataURL({format:"png",multiplier:2});const a=document.createElement("a");a.href=data;a.download=(projectName||"mizanflow-design")+".png";a.click();};
-  const saveProject=()=>{const c=canvas();if(c){localStorage.setItem("mizanflow-design-v1",JSON.stringify(c.toJSON(["id","name"])));setNotice(ar?"تم حفظ التصميم على هذا الجهاز":"Design saved on this device");}};
+  const saveProject=()=>{const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:page}));setNotice(ar?"تم حفظ التصميم على هذا الجهاز":"Design saved on this device");}};
   const setBackground=color=>{const c=canvas();if(c){c.backgroundColor=color;c.renderAll();record();}};
-  const addPage=()=>{const next=Math.max(...pages)+1;setPages(p=>[...p,next]);setPage(next);if(canvas()){canvas().clear();canvas().backgroundColor="#fff";canvas().renderAll();record();}};
+  const switchPage=async next=>{const c=canvas();if(!c||next===page)return;pageDocs.current[page]=c.toJSON(["id","name"]);setPage(next);c.clear();c.backgroundColor="#fff";if(pageDocs.current[next])await c.loadFromJSON(pageDocs.current[next]);c.renderAll();record();};
+  const addPage=async()=>{const next=Math.max(...pages)+1;const c=canvas();if(c)pageDocs.current[page]=c.toJSON(["id","name"]);pageDocs.current[next]=null;setPages(p=>[...p,next]);setPage(next);if(c){c.clear();c.backgroundColor="#fff";c.renderAll();record();}};
   const scaleCanvas=delta=>{const next=Math.max(40,Math.min(110,zoom+delta));setZoom(next);const c=canvas();if(c){c.setZoom(next/70);c.setWidth(W*next/70);c.setHeight(H*next/70);c.requestRenderAll();}};
 
   return <section className="creative-studio" dir={ar?"rtl":"ltr"}>
@@ -167,7 +181,7 @@ export default function CreativeStudio({ lang = "ar" }) {
       <main className="cs-main">
         <div className="cs-canvas-toolbar"><span>{t.page} {page}</span><div><button onClick={()=>scaleCanvas(-10)} title={t.zoomOut}><Minus/></button><span>{zoom}%</span><button onClick={()=>scaleCanvas(10)} title={t.zoomIn}><Plus/></button><button onClick={()=>addPage()} title={t.addPage}><Plus size={15}/>{t.addPage}</button></div></div>
         <div className="cs-stage"><div className="cs-canvas-frame"><canvas ref={canvasEl}/></div></div>
-        <div className="cs-page-strip">{pages.map(n=><button key={n} className={page===n?"active":""} onClick={()=>setPage(n)}>{n}</button>)}<button onClick={addPage}><Plus size={14}/></button></div>
+        <div className="cs-page-strip">{pages.map(n=><button key={n} className={page===n?"active":""} onClick={()=>switchPage(n)}>{n}</button>)}<button onClick={addPage}><Plus size={14}/></button></div>
         <p className="cs-hint">{t.emptyHint}</p>
       </main>
       <aside className="cs-right">
