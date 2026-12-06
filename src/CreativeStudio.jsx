@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Canvas, Rect, Circle, IText, FabricImage, Line } from "fabric";
+import { Canvas, Rect, Circle, IText, FabricImage, Line, Polygon } from "fabric";
 import {
   MousePointer2, Type, Square, Circle as CircleIcon, ImagePlus, Download, Undo2, Redo2,
   Copy, Trash2, Layers3, Sparkles, WandSparkles, LayoutTemplate, Shapes, Palette,
-  ChevronUp, ChevronDown, AlignCenter, RotateCcw, Save, Plus, Minus, Lock, Eye
+  ChevronUp, ChevronDown, AlignCenter, AlignLeft, AlignRight, Bold, Italic, Save, Plus, Minus, Eye, Triangle, Star, Download, Upload
 } from "lucide-react";
 import "./CreativeStudio.css";
 
@@ -79,7 +79,7 @@ export default function CreativeStudio({ lang = "ar" }) {
       const active = c.getActiveObject();
       setSelected(active ? { id: active.id || "", type: active.type || "object",
         text: active.text || "", fill: typeof active.fill === "string" ? active.fill : "#ffffff",
-        fontSize: active.fontSize || 32, opacity: active.opacity ?? 1 } : null);
+        fontSize: active.fontSize || 32, opacity: active.opacity ?? 1, fontFamily:active.fontFamily || "Noto Sans Arabic", fontWeight:active.fontWeight || "normal", fontStyle:active.fontStyle || "normal", textAlign:active.textAlign || "center", stroke:typeof active.stroke === "string" ? active.stroke : "#000000", strokeWidth:active.strokeWidth || 0, isText:["i-text","text","textbox"].includes(active.type) } : null);
       setLayers(c.getObjects().map((o, i) => ({ id:o.id || String(i), name:o.name || o.text || (o.type === "image" ? (ar ? "صورة" : "Image") : o.type === "rect" ? (ar ? "مستطيل" : "Rectangle") : o.type === "circle" ? (ar ? "دائرة" : "Circle") : (ar ? "عنصر" : "Object")), index:i })).reverse());
     };
     const saveHistory = () => {
@@ -95,12 +95,13 @@ export default function CreativeStudio({ lang = "ar" }) {
       update();
     };
     c.on("selection:created", update); c.on("selection:updated", update); c.on("selection:cleared", update);
-    c.on("object:added", saveHistory); c.on("object:modified", saveHistory); c.on("object:removed", saveHistory);
+    c.on("object:added", saveHistory); c.on("object:modified", saveHistory); c.on("object:removed", saveHistory); c.on("text:changed", saveHistory);
     const saved = localStorage.getItem("mizanflow-design-v1");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.pages) {
+          if(parsed.projectName) setProjectName(parsed.projectName);
           pageDocs.current = parsed.pages;
           const ids = Object.keys(parsed.pages).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
           if (ids.length) { setPages(ids); const current = ids.includes(parsed.currentPage) ? parsed.currentPage : ids[0]; setPage(current); if (parsed.pages[current]) c.loadFromJSON(parsed.pages[current]).then(()=>{c.renderAll();update();saveHistory();}); else saveHistory(); }
@@ -122,7 +123,7 @@ export default function CreativeStudio({ lang = "ar" }) {
     const arr = history.current.slice(0, historyIndex.current + 1);
     if (arr[arr.length - 1] !== json) { arr.push(json); history.current = arr; historyIndex.current = arr.length - 1; }
     pageDocs.current[page] = JSON.parse(json);
-    localStorage.setItem("mizanflow-design-v1", JSON.stringify({ pages: pageDocs.current, currentPage: page }));
+    localStorage.setItem("mizanflow-design-v1", JSON.stringify({ pages: pageDocs.current, currentPage: page, projectName }));
     setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());
   };
   const addText = (text, size=48, color="#202033", weight="bold") => {
@@ -133,6 +134,12 @@ export default function CreativeStudio({ lang = "ar" }) {
   };
   const addRect = () => { const c=canvas(); if(!c)return; const o=new Rect({left:W/2-110,top:H/2-70,width:220,height:140,fill:"#8068f5",rx:18,ry:18});o.id=uid();o.name=ar?"مستطيل":"Rectangle";c.add(o);c.setActiveObject(o);c.renderAll();record(); };
   const addCircle = () => { const c=canvas(); if(!c)return; const o=new Circle({left:W/2-65,top:H/2-65,radius:65,fill:"#f3a64a"});o.id=uid();o.name=ar?"دائرة":"Circle";c.add(o);c.setActiveObject(o);c.renderAll();record(); };
+  const addTriangle = () => { const c=canvas();if(!c)return;const o=new Polygon([{x:0,y:110},{x:100,y:0},{x:200,y:110}],{left:W/2-100,top:H/2-55,fill:"#39b8a2"});o.id=uid();o.name=ar?"مثلث":"Triangle";c.add(o);c.setActiveObject(o);c.renderAll();record(); };
+  const addStar = () => { const c=canvas();if(!c)return;const pts=Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5;const r=i%2?42:90;return{x:90+Math.cos(a)*r,y:90+Math.sin(a)*r};});const o=new Polygon(pts,{left:W/2-90,top:H/2-90,fill:"#f3b84b"});o.id=uid();o.name=ar?"نجمة":"Star";c.add(o);c.setActiveObject(o);c.renderAll();record(); };
+  const duplicateSelected=()=>{const c=canvas(),o=c?.getActiveObject();if(!o)return;o.clone().then(copy=>{copy.set({left:(o.left||0)+24,top:(o.top||0)+24});copy.id=uid();copy.name=(o.name||"Object")+" copy";c.add(copy);c.setActiveObject(copy);c.renderAll();record();});};
+  const exportProject=()=>{const c=canvas();if(!c)return;pageDocs.current[page]=c.toJSON(["id","name"]);const data={version:1,projectName,pages:pageDocs.current,currentPage:page};const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(projectName||"mizanflow-project")+".mizanflow.json";a.click();URL.revokeObjectURL(url);};
+  const importProject=async file=>{if(!file)return;try{const data=JSON.parse(await file.text());if(!data.pages||typeof data.pages!=="object")throw new Error("invalid");const ids=Object.keys(data.pages).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);if(!ids.length)throw new Error("empty");pageDocs.current=data.pages;setPages(ids);const next=ids.includes(data.currentPage)?data.currentPage:ids[0];setPage(next);setProjectName(data.projectName||"MizanFlow project");const c=canvas();c.clear();if(data.pages[next])await c.loadFromJSON(data.pages[next]);c.renderAll();setSelected(null);setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());history.current=[];historyIndex.current=-1;record();setNotice(ar?"تم استيراد المشروع":"Project imported");}catch{setNotice(ar?"ملف المشروع غير صالح":"Invalid project file");}};
+
   const addImage = async file => { const c=canvas(); if(!c||!file)return; const url=URL.createObjectURL(file); try { const img=await FabricImage.fromURL(url); img.scaleToWidth(Math.min(420,img.width||420));img.set({left:W/2-(img.getScaledWidth()/2),top:H/2-(img.getScaledHeight()/2)});img.id=uid();img.name=file.name;c.add(img);c.setActiveObject(img);c.renderAll();record(); } finally { URL.revokeObjectURL(url); } };
   const applyTemplate = kind => {
     const c=canvas(); if(!c)return; c.clear(); c.backgroundColor="#fff";
@@ -149,17 +156,17 @@ export default function CreativeStudio({ lang = "ar" }) {
   const removeSelected=()=>{const c=canvas(),o=c?.getActiveObject();if(o){c.remove(o);c.discardActiveObject();c.renderAll();record();setSelected(null);}};
   const moveLayer=dir=>{const c=canvas(),o=c?.getActiveObject();if(!o)return;dir>0?c.bringObjectForward(o):c.sendObjectBackwards(o);c.renderAll();record();};
   const exportImage=()=>{const c=canvas();if(!c)return;const data=c.toDataURL({format:"png",multiplier:2});const a=document.createElement("a");a.href=data;a.download=(projectName||"mizanflow-design")+".png";a.click();};
-  const saveProject=()=>{const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:page}));setNotice(ar?"تم حفظ التصميم على هذا الجهاز":"Design saved on this device");}};
+  const saveProject=()=>{const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:page,projectName}));setNotice(ar?"تم حفظ التصميم على هذا الجهاز":"Design saved on this device");}};
   const setBackground=color=>{const c=canvas();if(c){c.backgroundColor=color;c.renderAll();record();}};
-  const switchPage=async next=>{const c=canvas();if(!c||next===page)return;pageDocs.current[page]=c.toJSON(["id","name"]);setPage(next);c.clear();c.backgroundColor="#fff";if(pageDocs.current[next])await c.loadFromJSON(pageDocs.current[next]);c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next}));setSelected(null);setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());};
+  const switchPage=async next=>{const c=canvas();if(!c||next===page)return;pageDocs.current[page]=c.toJSON(["id","name"]);setPage(next);c.clear();c.backgroundColor="#fff";if(pageDocs.current[next])await c.loadFromJSON(pageDocs.current[next]);c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next,projectName}));setSelected(null);setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());};
   const addPage=async()=>{const next=Math.max(...pages)+1;const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);c.clear();c.backgroundColor="#fff";c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next}));setLayers([]);setSelected(null);}setPages(p=>[...p,next]);setPage(next);};
   const scaleCanvas=delta=>{const next=Math.max(40,Math.min(120,zoom+delta));setZoom(next);const c=canvas();if(c){c.setZoom(next/70);c.requestRenderAll();}};
 
   return <section className="creative-studio" dir={ar?"rtl":"ltr"}>
     <header className="cs-header">
       <div className="cs-brand"><span className="cs-brand-icon"><Sparkles size={18}/></span><div><b>{t.title}</b><small>{projectName}</small></div></div>
-      <input className="cs-project-name" aria-label={t.name} value={projectName} onChange={e=>setProjectName(e.target.value)}/>
-      <div className="cs-header-actions"><button onClick={()=>historyMove(-1)} title={t.undo}><Undo2/></button><button onClick={()=>historyMove(1)} title={t.redo}><Redo2/></button><button className="cs-save" onClick={saveProject}><Save size={16}/>{ar?"حفظ":"Save"}</button><button className="cs-export" onClick={exportImage}><Download size={16}/>{t.export}</button></div>
+      <input className="cs-project-name" aria-label={t.name} value={projectName} onChange={e=>setProjectName(e.target.value)}/><label className="cs-import-project" title={ar?"استيراد مشروع":"Import project"}><Upload size={15}/><input type="file" accept=".json,.mizanflow.json,application/json" onChange={e=>{importProject(e.target.files?.[0]);e.target.value="";}}/></label>
+      <div className="cs-header-actions"><button onClick={()=>historyMove(-1)} title={t.undo}><Undo2/></button><button onClick={()=>historyMove(1)} title={t.redo}><Redo2/></button><button className="cs-save" onClick={saveProject}><Save size={16}/>{ar?"حفظ":"Save"}</button><button className="cs-save" onClick={exportProject} title={ar?"تصدير ملف قابل للاستيراد":"Export editable project"}><Download size={16}/>{ar?"ملف":"Project"}</button><button className="cs-export" onClick={exportImage}><Download size={16}/>{t.export}</button></div>
     </header>
     <div className="cs-modebar">
       {[["manual",MousePointer2,t.manual],["ai",WandSparkles,t.ai],["hybrid",Sparkles,t.hybrid]].map(([id,Icon,label])=><button key={id} className={mode===id?"active":""} onClick={()=>setMode(id)}><Icon size={16}/>{label}</button>)}
@@ -174,7 +181,7 @@ export default function CreativeStudio({ lang = "ar" }) {
       </aside>
       <aside className="cs-library">
         {tool==="templates"&&<><h3>{t.templates}</h3><p>{t.templatesHint}</p><button onClick={()=>applyTemplate("social")}><span className="cs-thumb social"/> {t.templateSocial}</button><button onClick={()=>applyTemplate("story")}><span className="cs-thumb story"/> {t.templateStory}</button><button onClick={()=>applyTemplate("promo")}><span className="cs-thumb promo"/> {t.templatePromo}</button><button onClick={()=>applyTemplate("quote")}><span className="cs-thumb quote"/> {t.templateQuote}</button><button onClick={()=>applyTemplate("thumb")}><span className="cs-thumb thumb"/> {t.templateThumb}</button></>}
-        {tool==="elements"&&<><h3>{t.elements}</h3><button onClick={addRect}><Square/>{t.addRect}</button><button onClick={addCircle}><CircleIcon/>{t.addCircle}</button><button onClick={()=>{const c=canvas();if(c){const o=new Line([120,120,450,120],{stroke:"#6d5dfc",strokeWidth:8});o.id=uid();o.name=ar?"خط":"Line";c.add(o);c.setActiveObject(o);c.renderAll();record();}}}><Minus/>{ar?"خط":"Line"}</button></>}
+        {tool==="elements"&&<><h3>{t.elements}</h3><button onClick={addRect}><Square/>{t.addRect}</button><button onClick={addCircle}><CircleIcon/>{t.addCircle}</button><button onClick={addTriangle}><Triangle/>{ar?"مثلث":"Triangle"}</button><button onClick={addStar}><Star/>{ar?"نجمة":"Star"}</button><button onClick={()=>{const c=canvas();if(c){const o=new Line([120,120,450,120],{stroke:"#6d5dfc",strokeWidth:8});o.id=uid();o.name=ar?"خط":"Line";c.add(o);c.setActiveObject(o);c.renderAll();record();}}}><Minus/>{ar?"خط":"Line"}</button></>}
         {tool==="text"&&<><h3>{t.text}</h3><button onClick={()=>addText(ar?"عنوانك هنا":"Your headline",54)}><Type/>{t.addText}</button><button onClick={()=>addText(ar?"أضف وصفاً أو رسالة":"Add a subtitle or message",28,"#5c6075","normal")}><AlignCenter/>{t.addSub}</button></>}
         {tool==="uploads"&&<><h3>{t.uploads}</h3><button onClick={()=>uploadRef.current?.click()}><ImagePlus/>{t.addImage}</button><input ref={uploadRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{addImage(e.target.files?.[0]);e.target.value="";}}/></>}
       </aside>
@@ -187,9 +194,9 @@ export default function CreativeStudio({ lang = "ar" }) {
       <aside className="cs-right">
         <h3>{t.properties}</h3>
         {selected?<><div className="cs-prop-label">{selected.type}</div><label>{t.color}<input type="color" value={/^#[0-9a-f]{6}$/i.test(selected.fill)?selected.fill:"#333333"} onChange={e=>changeProp("fill",e.target.value)}/></label>
-          {selected.type==="i-text"||selected.type==="text"?<label>{t.fontSize}<input type="range" min="12" max="120" value={selected.fontSize} onChange={e=>changeProp("fontSize",Number(e.target.value))}/><small>{selected.fontSize}px</small></label>:null}
+          {selected.isText?<><label>{ar?"نوع الخط":"Font family"}<select value={selected.fontFamily} onChange={e=>changeProp("fontFamily",e.target.value)}><option value="Noto Sans Arabic">Noto Sans Arabic</option><option value="Arial">Arial</option><option value="Inter">Inter</option><option value="Georgia">Georgia</option><option value="Tahoma">Tahoma</option></select></label><div className="cs-text-style"><button className={selected.fontWeight==="bold"?"active":""} onClick={()=>changeProp("fontWeight",selected.fontWeight==="bold"?"normal":"bold")}><Bold size={15}/></button><button className={selected.fontStyle==="italic"?"active":""} onClick={()=>changeProp("fontStyle",selected.fontStyle==="italic"?"normal":"italic")}><Italic size={15}/></button><button className={selected.textAlign==="right"?"active":""} onClick={()=>changeProp("textAlign","right")}><AlignRight size={15}/></button><button className={selected.textAlign==="center"?"active":""} onClick={()=>changeProp("textAlign","center")}><AlignCenter size={15}/></button><button className={selected.textAlign==="left"?"active":""} onClick={()=>changeProp("textAlign","left")}><AlignLeft size={15}/></button></div><label>{ar?"لون الحد":"Outline"}<input type="color" value={/^#[0-9a-f]{6}$/i.test(selected.stroke)?selected.stroke:"#000000"} onChange={e=>changeProp("stroke",e.target.value)}/></label><label>{ar?"سُمك الحد":"Outline width"}<input type="range" min="0" max="8" value={selected.strokeWidth} onChange={e=>changeProp("strokeWidth",Number(e.target.value))}/><small>{selected.strokeWidth}px</small></label><label>{t.fontSize}<input type="range" min="12" max="120" value={selected.fontSize} onChange={e=>changeProp("fontSize",Number(e.target.value))}/><small>{selected.fontSize}px</small></label>:null}
           <label>{t.opacity}<input type="range" min="0.1" max="1" step="0.05" value={selected.opacity} onChange={e=>changeProp("opacity",Number(e.target.value))}/></label>
-          <div className="cs-layer-actions"><button onClick={()=>moveLayer(1)}><ChevronUp/>{t.bringFront}</button><button onClick={()=>moveLayer(-1)}><ChevronDown/>{t.sendBack}</button><button onClick={removeSelected} className="danger"><Trash2/>{t.delete}</button></div>
+          <div className="cs-layer-actions"><button onClick={duplicateSelected}><Copy size={14}/>{ar?"نسخ":"Duplicate"}</button><button onClick={()=>moveLayer(1)}><ChevronUp/>{t.bringFront}</button><button onClick={()=>moveLayer(-1)}><ChevronDown/>{t.sendBack}</button><button onClick={removeSelected} className="danger"><Trash2/>{t.delete}</button></div>
         </>:<p className="cs-no-selection">{t.noSelection}</p>}
         <div className="cs-panel-divider"/>
         <h3><Layers3 size={16}/>{t.layers}</h3>
