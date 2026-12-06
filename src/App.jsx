@@ -10,7 +10,7 @@ import {
 
 const translations = {
   ar: {
-    app: "ميزان فلو", studio: "استديو نمو صناع المحتوى", overview: "نظرة عامة",
+    imageEditor: "محرر الصور", app: "ميزان فلو", studio: "استديو نمو صناع المحتوى", overview: "نظرة عامة",
     ideas: "مختبر الأفكار", coach: "مدرب الفيديو", titles: "العناوين والوصف",
     revenue: "مركز الأرباح", settings: "الإعدادات", connect: "ربط قناة YouTube",
     notConnected: "القناة غير متصلة", realData: "لا توجد بيانات قناة بعد",
@@ -52,7 +52,7 @@ const translations = {
     menu: "القائمة", aiPowered: "مدعوم بالذكاء الاصطناعي", manual: "إدخال يدوي",
   },
   en: {
-    app: "MizanFlow", studio: "Creator Growth Studio", overview: "Overview",
+    imageEditor: "Image Editor", app: "MizanFlow", studio: "Creator Growth Studio", overview: "Overview",
     ideas: "Idea Lab", coach: "Video Coach", titles: "Titles & Description",
     revenue: "Revenue Center", settings: "Settings", connect: "Connect YouTube",
     notConnected: "Channel not connected", realData: "No channel data yet",
