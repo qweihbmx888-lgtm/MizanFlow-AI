@@ -270,7 +270,7 @@ function App() {
           {calculated && <div className="income-result"><small>{t.estimate}</small><strong>{money(income.total)}</strong><div className="income-breakdown"><span>{t.adEstimate}<b>{money(income.ads)}</b></span><span>{t.otherIncome}<b>{money(income.extra)}</b></span></div><p>{t.estimateNote}</p></div>}
         </ToolPage>}
 
-        {view === "imageEditor" && <CreativeStudio lang={lang} />}
+        {view === "imageEditor" && <CreativeStudio lang={lang} apiKey={apiKey} />}
 
         {view === "settings" && <ToolPage icon={<Settings size={22}/>} title={t.setup} description={t.keyHint} tag="GEMINI API">
           <Field type="password" label={t.apiKey} value={keyDraft} onChange={setKeyDraft} placeholder="Paste your Gemini API key" />
