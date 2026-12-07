@@ -10,7 +10,7 @@ import "./CreativeStudio.css";
 const W = 900, H = 600;
 const uid = () => Math.random().toString(36).slice(2, 9);
 
-export default function CreativeStudio({ lang = "ar" }) {
+export default function CreativeStudio({ lang = "ar", apiKey = "" }) {
   const ar = lang === "ar";
   const canvasEl = useRef(null);
   const editor = useRef(null);
@@ -26,6 +26,7 @@ export default function CreativeStudio({ lang = "ar" }) {
   const [zoom, setZoom] = useState(70);
   const [prompt, setPrompt] = useState("");
   const [notice, setNotice] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
   const [projectName, setProjectName] = useState(ar ? "تصميم بدون عنوان" : "Untitled design");
   const [pages, setPages] = useState([1]);
   const [page, setPage] = useState(1);
@@ -40,7 +41,7 @@ export default function CreativeStudio({ lang = "ar" }) {
     export:"تنزيل التصميم", undo:"تراجع", redo:"إعادة", delete:"حذف العنصر",
     empty:"ابدأ تصميمك من هنا", emptyHint:"أضف نصاً أو شكلاً أو صورة، ثم حرّك العناصر وعدّلها بحرية.",
     prompt:"صف التصميم الذي تريد إنشاءه", promptHint:"مثلاً: إعلان أنيق لمقهى جديد بألوان بنية وذهبية...",
-    generate:"إنشاء بالذكاء الاصطناعي", aiInfo:"سيتم تفعيل الإنشاء الذكي بعد إعداد اتصال Gemini الآمن.",
+    generate:"إنشاء بالذكاء الاصطناعي", aiInfo:"اكتب وصف التصميم وسينشئ لك الذكاء الاصطناعي تخطيطاً قابلاً للتحرير داخل مساحة العمل.",
     aiSoon:"ربط الذكاء الاصطناعي قيد التجهيز", name:"اسم التصميم", page:"صفحة",
     addPage:"إضافة صفحة", duplicate:"نسخ", noSelection:"اختر عنصراً لتعديل خصائصه",
     color:"اللون", fontSize:"حجم الخط", opacity:"الشفافية", fill:"لون التعبئة",
@@ -57,7 +58,7 @@ export default function CreativeStudio({ lang = "ar" }) {
     export:"Download design", undo:"Undo", redo:"Redo", delete:"Delete element",
     empty:"Start designing here", emptyHint:"Add text, shapes or images, then move and edit every element.",
     prompt:"Describe the design you want", promptHint:"e.g. An elegant launch ad for a new coffee shop...",
-    generate:"Generate with AI", aiInfo:"AI generation will be enabled after secure Gemini setup.",
+    generate:"Generate with AI", aiInfo:"Describe your design and AI will build an editable layout directly on the canvas.",
     aiSoon:"Secure AI connection is being prepared", name:"Design name", page:"Page",
     addPage:"Add page", duplicate:"Duplicate", noSelection:"Select an element to edit its properties",
     color:"Color", fontSize:"Font size", opacity:"Opacity", fill:"Fill color",
@@ -160,6 +161,47 @@ export default function CreativeStudio({ lang = "ar" }) {
   const exportImage=()=>{const c=canvas();if(!c)return;const data=c.toDataURL({format:"png",multiplier:2});const a=document.createElement("a");a.href=data;a.download=(projectName||"mizanflow-design")+".png";a.click();};
   const saveProject=()=>{const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:page,projectName}));setNotice(ar?"تم حفظ التصميم على هذا الجهاز":"Design saved on this device");}};
   const setBackground=color=>{const c=canvas();if(c){c.backgroundColor=color;c.renderAll();record();}};
+  const runAIDesign = async () => {
+    if (!prompt.trim()) return;
+    if (!apiKey) { setNotice(ar ? "أضف مفتاح Gemini من الإعدادات أولاً." : "Add your Gemini API key in Settings first."); return; }
+    setAiBusy(true); setNotice("");
+    try {
+      const instruction = `Create a polished, editable graphic design scene for a creator design editor. User brief: ${prompt.trim()}.
+Reply with ONLY valid JSON, no markdown, using this exact schema:
+{"background":"#ffffff","elements":[{"type":"text","text":"exact visible copy","x":450,"y":150,"width":760,"fontSize":54,"color":"#172033","weight":"bold","align":"center"},{"type":"rect","x":450,"y":300,"width":260,"height":90,"color":"#6c5ce7","radius":18},{"type":"circle","x":740,"y":120,"radius":65,"color":"#f4b860"}]}
+Canvas is 900x600. Coordinates are centers. Use 3-9 elements, strong visual hierarchy, deliberate spacing, accessible contrast, Arabic-friendly short copy. If the user specifies exact text, reproduce it exactly. Do not add unsupported facts, prices, dates or brand claims. Use only text, rect and circle. All colors must be hex. Keep every element inside canvas. Return JSON only.`;
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
+        body:JSON.stringify({model:"gemini-3.5-flash-lite",input:instruction,generation_config:{temperature:0.55,max_output_tokens:1800}})
+      });
+      const payload = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(payload?.error?.message || `Gemini API error (${response.status})`);
+      const raw = typeof payload?.output_text === "string" ? payload.output_text.trim() : "";
+      const cleaned = raw.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+      const scene = JSON.parse(cleaned);
+      if (!Array.isArray(scene.elements) || scene.elements.length < 1) throw new Error("The AI returned an empty design.");
+      const c=canvas(); if(!c) return;
+      c.clear(); c.backgroundColor=/^#[0-9a-f]{6}$/i.test(scene.background||"")?scene.background:"#ffffff";
+      for (const item of scene.elements.slice(0,18)) {
+        const x=Math.max(0,Math.min(W,Number(item.x)||W/2)), y=Math.max(0,Math.min(H,Number(item.y)||H/2));
+        const color=/^#[0-9a-f]{6}$/i.test(item.color||"")?item.color:"#333333";
+        let obj=null;
+        if(item.type==="text" && typeof item.text==="string") {
+          obj=new IText(item.text.slice(0,180),{left:x,top:y,width:Math.max(100,Math.min(820,Number(item.width)||600)),fontFamily:"Noto Sans Arabic",fontSize:Math.max(14,Math.min(110,Number(item.fontSize)||32)),fontWeight:item.weight==="bold"?"bold":"normal",fill:color,originX:"center",originY:"center",textAlign:["left","right","center"].includes(item.align)?item.align:"center"});
+        } else if(item.type==="rect") {
+          obj=new Rect({left:x-Math.max(20,Math.min(820,Number(item.width)||180))/2,top:y-Math.max(20,Math.min(560,Number(item.height)||80))/2,width:Math.max(20,Math.min(820,Number(item.width)||180)),height:Math.max(20,Math.min(560,Number(item.height)||80)),fill:color,rx:Math.max(0,Math.min(40,Number(item.radius)||0)),ry:Math.max(0,Math.min(40,Number(item.radius)||0))});
+        } else if(item.type==="circle") {
+          const radius=Math.max(8,Math.min(240,Number(item.radius)||45));
+          obj=new Circle({left:x-radius,top:y-radius,radius,fill:color});
+        }
+        if(obj){obj.id=uid();obj.name=item.type==="text"?(item.text.slice(0,28)):item.type;c.add(obj);}
+      }
+      c.renderAll(); if(c.getObjects().length){c.setActiveObject(c.getObjects()[c.getObjects().length-1]);}
+      record(); setMode("manual"); setNotice(ar?"تم إنشاء تصميم قابل للتحرير. يمكنك تحديد أي عنصر وتعديله.":"Editable design created. Select any element to customize it.");
+    } catch(error) {
+      setNotice((ar?"تعذر إنشاء التصميم: ":"Could not create design: ")+error.message);
+    } finally { setAiBusy(false); }
+  };
   const clearCanvas=()=>{const c=canvas();if(!c)return;c.clear();c.backgroundColor="#ffffff";c.discardActiveObject();c.renderAll();setSelected(null);record();setNotice(ar?"تم مسح الصفحة الحالية":"Current page cleared");};
   const switchPage=async next=>{const c=canvas();if(!c||next===page)return;pageDocs.current[page]=c.toJSON(["id","name"]);setPage(next);c.clear();c.backgroundColor="#fff";if(pageDocs.current[next])await c.loadFromJSON(pageDocs.current[next]);c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next,projectName}));setSelected(null);setLayers(c.getObjects().map((o,i)=>({id:o.id||String(i),name:o.name||o.text||o.type,index:i})).reverse());};
   const addPage=async()=>{const next=Math.max(...pages)+1;const c=canvas();if(c){pageDocs.current[page]=c.toJSON(["id","name"]);c.clear();c.backgroundColor="#fff";c.renderAll();pageDocs.current[next]=c.toJSON(["id","name"]);localStorage.setItem("mizanflow-design-v1",JSON.stringify({pages:pageDocs.current,currentPage:next}));setLayers([]);setSelected(null);}setPages(p=>[...p,next]);setPage(next);};
@@ -209,7 +251,7 @@ export default function CreativeStudio({ lang = "ar" }) {
         <h3><Palette size={16}/>{t.background}</h3><input className="cs-bg-color" type="color" defaultValue="#ffffff" onChange={e=>setBackground(e.target.value)}/>
       </aside>
     </div>
-    {mode!=="manual"&&<div className="cs-ai-drawer"><div><Sparkles size={19}/><strong>{mode==="ai"?t.ai:t.hybrid}</strong><span>{t.aiInfo}</span></div><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.promptHint}/><button disabled={!prompt.trim()} onClick={()=>setNotice(t.aiSoon)}><WandSparkles size={16}/>{t.generate}</button></div>}
+    {mode!=="manual"&&<div className="cs-ai-drawer"><div><Sparkles size={19}/><strong>{mode==="ai"?t.ai:t.hybrid}</strong><span>{t.aiInfo}</span></div><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t.promptHint}/><button disabled={!prompt.trim() || aiBusy} onClick={runAIDesign}><WandSparkles size={16}/>{aiBusy?(ar?"جارٍ إنشاء التصميم...":"Creating design..."):t.generate}</button></div>}
     {notice&&<div className="cs-toast" onClick={()=>setNotice("")}>{notice} ×</div>}
   </section>;
 }
