@@ -68,3 +68,55 @@
  .cs-header-actions button{min-height:36px}
  .cs-text-style button{width:38px;height:38px}
 }
+
+/* MizanFlow studio refinement: bright canvas, premium panels, clearer hierarchy */
+.creative-studio{background:#0b1020;border-color:#26334d;border-radius:18px;box-shadow:0 24px 70px #02061755;font-size:13px}
+.cs-header{background:linear-gradient(110deg,#111b30,#141d34);padding:15px 18px}
+.cs-brand-icon{width:38px;height:38px;border-radius:12px;box-shadow:0 8px 24px #6c5ce755}
+.cs-brand b{font-size:14px}.cs-brand small{font-size:10px}
+.cs-project-name{font-size:12px;min-height:40px}
+.cs-header-actions button{min-height:40px;border-radius:10px;font-size:11px}
+.cs-modebar{background:#111a2c;padding:12px 16px}
+.cs-modebar button{font-size:11px;min-height:40px;border-radius:10px}
+.cs-workspace{grid-template-columns:68px 205px minmax(0,1fr) 225px;min-height:690px}
+.cs-left{background:#0d1729;gap:9px;padding:16px 6px}
+.cs-left button{width:58px;min-height:64px;font-size:10px;border-radius:11px}
+.cs-library,.cs-right{background:#111b2e;padding:18px 14px}
+.cs-library h3,.cs-right h3{font-size:13px;margin-bottom:12px}
+.cs-library p{font-size:11px;line-height:1.8}
+.cs-library>button{min-height:48px;padding:10px;border-radius:10px;font-size:11px;background:#17243a;border-color:#2a3a56}
+.cs-thumb{width:42px;height:34px;border-radius:7px}
+.cs-main{background:#e9edf4;padding:16px;gap:5px}
+.cs-canvas-toolbar{color:#42516a;font-size:11px}
+.cs-canvas-toolbar button{background:#fff;color:#26334b;border-color:#d5dce8;min-height:34px}
+.cs-stage{min-height:490px;background-color:#dce2eb;background-image:linear-gradient(45deg,#e8edf4 25%,transparent 25%),linear-gradient(-45deg,#e8edf4 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e8edf4 75%),linear-gradient(-45deg,transparent 75%,#e8edf4 75%);box-shadow:inset 0 0 0 1px #cbd4e1;border-radius:12px}
+.cs-canvas-frame{background:#fff;box-shadow:0 18px 55px #25334b35}
+.cs-page-strip button{background:#fff;color:#33415b;border-color:#cbd5e1}
+.cs-page-strip button.active{background:#e9e5ff;border-color:#7968e8;color:#5140b5}
+.cs-hint{color:#53627a;font-size:11px}
+.cs-right{border-inline-start:1px solid #263650}
+.cs-right label{font-size:11px}
+.cs-prop-label{font-size:11px}
+.cs-layer-actions button{font-size:10px;min-height:38px;border-radius:8px}
+.cs-layer-list button{font-size:11px;min-height:36px}
+.cs-ai-drawer{grid-template-columns:minmax(160px,1fr) minmax(220px,2.4fr) auto;background:linear-gradient(110deg,#171d39,#151f37);padding:16px 18px}
+.cs-ai-drawer>div strong{font-size:13px}
+.cs-ai-drawer>div span{font-size:10px;line-height:1.8}
+.cs-ai-drawer textarea{font-size:12px;line-height:1.8;min-height:52px;border-radius:11px}
+.cs-ai-drawer>button{font-size:11px;min-height:44px;border-radius:10px;padding:10px 16px;white-space:nowrap}
+.cs-ai-drawer>button:disabled{cursor:not-allowed;filter:saturate(.5)}
+.cs-toast{font-size:12px;line-height:1.8;border-radius:12px}
+@media(max-width:1100px){.cs-workspace{grid-template-columns:60px 175px minmax(0,1fr)}}
+@media(max-width:700px){
+ .cs-workspace{grid-template-columns:52px minmax(0,1fr)}
+ .cs-left{padding:9px 4px}
+ .cs-left button{width:44px;min-height:54px}
+ .cs-library{padding:9px}
+ .cs-main{padding:8px}
+ .cs-stage{min-height:285px;border-radius:9px}
+ .cs-right{background:#111b2e}
+ .cs-ai-drawer{grid-template-columns:1fr;gap:10px;padding:13px}
+ .cs-ai-drawer>button{justify-content:center}
+ .cs-header-actions{justify-content:space-between}
+ .cs-header-actions button{flex:1}
+}
