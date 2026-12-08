@@ -10,7 +10,7 @@ import {
 
 const translations = {
   ar: {
-    imageEditor: "محرر الصور", app: "ميزان فلو", studio: "استديو نمو صناع المحتوى", overview: "نظرة عامة",
+    imageEditor: "استديو الصور", app: "MizanFlow AI", studio: "منصة صناع المحتوى الذكية", overview: "نظرة عامة",
     ideas: "مختبر الأفكار", coach: "مدرب الفيديو", titles: "العناوين والوصف",
     revenue: "مركز الأرباح", settings: "الإعدادات", connect: "ربط قناة YouTube",
     notConnected: "القناة غير متصلة", realData: "لا توجد بيانات قناة بعد",
@@ -52,7 +52,7 @@ const translations = {
     menu: "القائمة", aiPowered: "مدعوم بالذكاء الاصطناعي", manual: "إدخال يدوي",
   },
   en: {
-    imageEditor: "Image Editor", app: "MizanFlow", studio: "Creator Growth Studio", overview: "Overview",
+    imageEditor: "Creative Studio", app: "MizanFlow AI", studio: "Creator Intelligence Studio", overview: "Overview",
     ideas: "Idea Lab", coach: "Video Coach", titles: "Titles & Description",
     revenue: "Revenue Center", settings: "Settings", connect: "Connect YouTube",
     notConnected: "Channel not connected", realData: "No channel data yet",
@@ -226,7 +226,7 @@ function App() {
       <div className="content">
         {view === "overview" && <>
           <section className="hero">
-            <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-pulse" />YOUTUBE CREATOR WORKSPACE</div><h1>{t.welcome}</h1><p>{t.subtitle}</p><button className="primary-btn" onClick={() => nav("ideas")}><Sparkles size={17} />{t.start}<ArrowUpRight size={16} /></button></div>
+            <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-pulse" />MIZANFLOW  /  CREATOR INTELLIGENCE</div><h1>{t.welcome}</h1><p>{t.subtitle}</p><button className="primary-btn" onClick={() => nav("ideas")}><Sparkles size={17} />{t.start}<ArrowUpRight size={16} /></button></div>
             <div className="hero-art"><div className="orb orb-one" /><div className="orb orb-two" /><div className="hero-ring ring-one" /><div className="hero-ring ring-two" /><div className="hero-center"><Play size={30} fill="currentColor" /></div><div className="float-card float-growth"><TrendingUp size={17} /><span>Creator Growth</span></div><div className="float-card float-ai"><WandSparkles size={17} /><span>AI Assistant</span></div></div>
           </section>
 
