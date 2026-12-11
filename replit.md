@@ -26,3 +26,10 @@
 - Exercise the changed workflow in a running app where possible, including Arabic and English layouts.
 - State exactly which tests were run, which were not run, and what limitations remain.
 - A visual mockup or stub is not a completed feature.
+
+
+## Project skills
+- Reusable project skills are stored in `/.agents/skills/<skill-name>/SKILL.md`.
+- Before a task, read the descriptions in the relevant skill files and use only those that match the requested work.
+- For substantial changes, combine architecture, UI, domain-specific engineering, security, and independent review skills as appropriate.
+- Do not claim a skill was loaded unless you actually inspected its file.
