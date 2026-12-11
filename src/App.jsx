@@ -241,6 +241,7 @@ function App() {
             <button className="quick-card" onClick={() => nav("revenue")}><div className="quick-icon green"><BadgeDollarSign size={21} /></div><strong>{t.moneyTitle}</strong><p>{t.moneyDesc}</p><span className="card-link">{t.calculate}<ArrowUpLeft size={15} /></span></button>
           </section>
           <section className="empty-channel"><div className="empty-icon"><Link2 size={23} /></div><div><strong>{t.notConnected}</strong><p>{t.noStats}</p></div><button className="secondary-btn" onClick={() => setNotice(t.connectHint)}>{t.connect}<ArrowDownLeft size={15} /></button></section>
+          {notice && <div className="notice" role="status">{notice}</div>}
         </>}
 
         {view === "ideas" && <ToolPage icon={<Lightbulb size={22}/>} title={t.ideaTitle} description={t.ideaDesc} tag={t.aiPowered}>
